@@ -1,0 +1,76 @@
+name: Deploy and test practices
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: devops-practices
+  cancel-in-progress: false
+jobs:
+  deploy-and-test:
+    runs-on: self-hosted
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSE_PROJECT_NAME: devops-practices
+      APP_PORT: '8080'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create environment from GitHub Secrets
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          python3 - <<'PYCODE'
+          import os, shutil
+          from pathlib import Path
+          password=os.environ['DB_PASSWORD']
+          if not password or not all(c.isalnum() or c in '_-' for c in password):
+              raise SystemExit('DB_PASSWORD must contain only letters, digits, underscore or hyphen')
+          os.umask(0o077)
+          Path('.env').write_text('DB_USER=app\nDB_NAME=appdb\nDB_PASSWORD='+password+'\nAPP_PORT=8080\n')
+          shutil.rmtree('artifacts', ignore_errors=True)
+          Path('artifacts').mkdir()
+          Path('artifacts/.env').write_text('DB_USER=***\nDB_NAME=***\nDB_PASSWORD=***\nAPP_PORT=***\n')
+          PYCODE
+      - name: Validate and deploy with Docker Compose
+        run: |
+          docker compose config -q
+          docker compose up -d --build --wait --wait-timeout 180
+          docker compose ps
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Compare database, API and web interface
+        run: python3 scripts/test_stack.py
+      - name: Check runtime image
+        run: |
+          bytes=$(docker image inspect devops-app:1.0.0 --format '{{.Size}}')
+          test "$bytes" -lt 30000000
+          test "$(docker image inspect devops-app:1.0.0 --format '{{.Config.User}}')" = '65532:65532'
+          echo "Image size: $bytes bytes" > artifacts/image-report.txt
+      - name: Collect diagnostics
+        if: always()
+        run: |
+          mkdir -p artifacts
+          docker compose ps -a > artifacts/docker-ps.txt 2>&1 || true
+          docker compose logs --no-color > artifacts/deployment-logs.txt 2>&1 || true
+          docker images > artifacts/docker-images.txt 2>&1 || true
+      - name: Upload reports and masked environment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-${{ github.run_id }}
+          path: artifacts/
+          include-hidden-files: true
+          retention-days: 7
+      - name: Remove working secret file
+        if: always()
+        run: rm -f .env

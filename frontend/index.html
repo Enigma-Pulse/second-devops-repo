@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Практика GitHub Actions</title>
+ <link rel="stylesheet" href="/style.css">
+</head>
+<body><main>
+ <p>Введение в DevOps</p>
+ <h1>Каталог учебных материалов</h1>
+ <ul id="items">
+ {{range .}}<li data-id="{{.ID}}">{{.Name}}</li>{{end}}
+ </ul>
+ <a href="/api/items">Открыть JSON API</a>
+</main></body>
+</html>

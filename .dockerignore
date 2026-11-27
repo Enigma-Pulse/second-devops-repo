@@ -1,0 +1,6 @@
+.git
+.env
+artifacts
+scripts
+.github
+README.md
