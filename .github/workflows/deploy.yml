@@ -30,7 +30,8 @@ jobs:
           config = Path(os.environ['RUNNER_TEMP']) / 'docker-cli'
           config.mkdir(exist_ok=True)
           (config / 'config.json').write_text(json.dumps({
-              'cliPluginsExtraDirs': [str(Path.home() / '.docker/cli-plugins')]
+              'cliPluginsExtraDirs': [str(Path.home() / '.docker/cli-plugins')],
+              'auths': {'https://index.docker.io/v1/': {}}
           }))
           with open(os.environ['GITHUB_ENV'], 'a') as output:
               output.write(f'DOCKER_CONFIG={config}\n')
