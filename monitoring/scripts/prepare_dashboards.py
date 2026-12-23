@@ -53,6 +53,7 @@ for ident, uid, title in [(1860, 'prz6-host', '01 Linux host — Node Exporter F
             v['current']={'text':val,'value':val,'selected':True}
         elif name == 'instance':
             v['query']='label_values(pg_up{job="postgres"}, instance)'
+            v['regex']=''
             v['current']={'text':'postgres-exporter:9187','value':'postgres-exporter:9187','selected':True}
         elif name == 'datname':
             v['query']='label_values(pg_stat_database_numbackends{job="postgres"}, datname)'

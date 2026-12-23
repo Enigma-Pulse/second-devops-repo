@@ -38,7 +38,7 @@ python3 monitoring/scripts/manage.py stop
 4. Отдельная роль exporter: CONNECT и pg_read_all_stats, без INSERT/UPDATE/DELETE на items.
 5. Datasource, дашборды, контакт Mattermost и правила Grafana задаются файлами. Повторный запуск не создаёт дубликаты.
 6. Реальные уведомления Grafana TestAlert, FIRING и RESOLVED поступают в Mattermost. У Mattermost своя БД, которая при тесте остаётся доступной.
-7. Файл `.github/workflows/monitoring.yml` подготовлен для self-hosted runner. В GitHub не опубликован и там не запускался: пока выполняется только локальная часть.
+7. Workflow `.github/workflows/monitoring.yml` опубликован в ветке `monitoring` и выполняется на self-hosted runner этого Mac. Первый запуск: https://github.com/Enigma-Pulse/second-devops-repo/actions/runs/51309821331 — Success. Результаты повторных запусков: https://github.com/Enigma-Pulse/second-devops-repo/actions/workflows/monitoring.yml .
 
 ## Исправления методички
 
@@ -57,3 +57,13 @@ python3 monitoring/scripts/manage.py stop
 Порты 3000, 9090 и 8065 доступны только через 127.0.0.1. Порты экспортеров наружу не опубликованы.
 
 Для переноса позднее отдельно подготовим образы нужной архитектуры, данные и runner целевого компьютера.
+
+## Что показать на сдаче
+
+1. Ветка monitoring в GitHub и два зелёных запуска Deploy and verify monitoring. Открыть шаг валидации: проверки идут перед деплоем.
+2. Prometheus → Targets: четыре UP.
+3. Grafana → Dashboards → Практика 6: графики компьютера, контейнеров и appdb. На Mac показатели компьютера относятся к Linux VM Docker Desktop.
+4. Mattermost → Оповещения мониторинга: TestAlert, PostgresDown FIRING и RESOLVED. Для повторной демонстрации запустить `python3 monitoring/scripts/alert_demo.py` из корня проекта: скрипт временно остановит только БД приложения и затем обязательно запустит её обратно.
+5. Compose: внешние сети, закрытые порты экспортеров и именованные тома. Файлы provisioning задают datasource, дашборды и правила алертов.
+
+Раннер и Docker Desktop должны работать на этом Mac. GitHub отправляет задания раннеру, а контейнеры запускаются здесь; сайт не размещён на серверах GitHub.

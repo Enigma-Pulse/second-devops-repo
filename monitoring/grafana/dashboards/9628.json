@@ -3586,7 +3586,7 @@
         "name": "instance",
         "query": "label_values(pg_up{job=\"postgres\"}, instance)",
         "refresh": 1,
-        "regex": "/.*instance=\"([^\"]+).*/",
+        "regex": "",
         "skipUrlSync": false,
         "sort": 1,
         "tagValuesQuery": "",
