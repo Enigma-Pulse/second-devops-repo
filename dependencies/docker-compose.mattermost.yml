@@ -1,0 +1,53 @@
+name: prz6-mattermost
+services:
+  mattermost-db:
+    image: postgres:15-alpine
+    container_name: prz6-mattermost-db
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_DB: mattermost
+      POSTGRES_PASSWORD: ${MM_DB_PASSWORD:?Run setup}
+    volumes: ["mm_database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    networks: [mattermost_net]
+    restart: unless-stopped
+  mattermost:
+    image: mattermost/mattermost-team-edition:12.0.1
+    platform: linux/amd64
+    container_name: prz6-mattermost
+    ports: ["127.0.0.1:8065:8065"]
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:${MM_DB_PASSWORD}@mattermost-db:5432/mattermost?sslmode=disable
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_SERVICESETTINGS_ENABLEINCOMINGWEBHOOKS: "true"
+      MM_SERVICESETTINGS_ENABLEPOSTUSERNAMEOVERRIDE: "true"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "true"
+      MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION: "false"
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "false"
+      MM_PLUGINSETTINGS_ENABLE: "false"
+    depends_on:
+      mattermost-db:
+        condition: service_healthy
+    volumes:
+      - mm_files:/mattermost/data
+      - mm_logs:/mattermost/logs
+      - mm_config:/mattermost/config
+      - mm_plugins:/mattermost/plugins
+      - mm_client_plugins:/mattermost/client/plugins
+    networks: [mattermost_net]
+    restart: unless-stopped
+networks:
+  mattermost_net:
+    name: prz6-mattermost-net
+volumes:
+  mm_database:
+  mm_files:
+  mm_logs:
+  mm_config:
+  mm_plugins:
+  mm_client_plugins:

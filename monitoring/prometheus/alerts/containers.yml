@@ -1,0 +1,26 @@
+groups:
+  - name: database-and-container-alerts
+    rules:
+      # Compatibility names from the lesson; original exporter names remain available.
+      - record: postgres_up
+        expr: pg_up
+      - record: postgres_connections
+        expr: sum by (instance, job) (pg_stat_database_numbackends)
+      - alert: MonitoringTargetDown
+        expr: up{job=~"cadvisor|postgres"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Источник метрик недоступен"
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "База приложения недоступна"
+      - alert: PostgresManyConnections
+        expr: sum(pg_stat_database_numbackends) > 50
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "В PostgreSQL более 50 соединений"

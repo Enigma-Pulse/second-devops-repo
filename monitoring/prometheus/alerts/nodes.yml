@@ -1,0 +1,21 @@
+groups:
+  - name: node-alerts
+    rules:
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Linux-хост недоступен"
+      - alert: HostHighCpu
+        expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 90
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU хоста выше 90%"
+      - alert: HostDiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint=~"/|/var/lib"} / node_filesystem_size_bytes{mountpoint=~"/|/var/lib"} * 100 < 10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Свободно менее 10% диска"

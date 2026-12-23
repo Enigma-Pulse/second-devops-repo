@@ -1,0 +1,88 @@
+name: prz6-monitoring
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: prz6-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts:/etc/prometheus/alerts:ro
+      - prometheus_data:/prometheus
+    networks: [monitoring_net, app_net, mattermost_net]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana-oss:11.1.0
+    container_name: prz6-grafana
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run setup}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?Run setup}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+    networks: [monitoring_net, mattermost_net]
+    restart: unless-stopped
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: prz6-node-exporter
+    pid: host
+    uts: host
+    user: "0:0"
+    cap_add: [SYS_PTRACE]
+    # PID 1 belongs to the Linux Docker host, including Docker Desktop's VM.
+    # This avoids binding the macOS filesystem as if it were Linux /proc.
+    command:
+      - --path.rootfs=/proc/1/root
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+    networks: [monitoring_net]
+    restart: unless-stopped
+  cadvisor:
+    build:
+      context: ./docker/cadvisor
+    image: devops-cadvisor:0.61.1
+    container_name: prz6-cadvisor
+    privileged: true
+    pid: host
+    cgroup: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - --docker_only=true
+      - --containerd-namespace=moby
+      - --housekeeping_interval=10s
+      - --store_container_labels=true
+    networks: [monitoring_net]
+    restart: unless-stopped
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    command: ["--collector.postmaster"]
+    container_name: prz6-postgres-exporter
+    environment:
+      DATA_SOURCE_URI: ${APP_DB_HOST}:5432/${APP_DB_NAME}?sslmode=disable
+      DATA_SOURCE_USER: exporter
+      DATA_SOURCE_PASS: ${PG_EXPORTER_PASSWORD:?Run setup}
+    networks: [monitoring_net, app_net]
+    restart: unless-stopped
+networks:
+  monitoring_net:
+    name: prz6-monitoring-net
+  app_net:
+    external: true
+    name: ${APP_NETWORK:?Run setup}
+  mattermost_net:
+    external: true
+    name: prz6-mattermost-net
+volumes:
+  prometheus_data:
+  grafana_data:

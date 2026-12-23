@@ -1,0 +1,46 @@
+name: Deploy and verify monitoring
+on:
+  push:
+    branches: [monitoring]
+    paths: ["monitoring/**", "dependencies/**", ".github/workflows/monitoring.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: practice6-monitoring
+  cancel-in-progress: false
+jobs:
+  validate-and-deploy:
+    runs-on: self-hosted
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Docker for the background runner
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          config=Path(os.environ['RUNNER_TEMP'])/'monitoring-docker'
+          config.mkdir(exist_ok=True)
+          (config/'config.json').write_text(json.dumps({'cliPluginsExtraDirs':[str(Path.home()/'.docker/cli-plugins')], 'auths':{'https://index.docker.io/v1/':{}}}))
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write(f'DOCKER_CONFIG={config}\n')
+              if (Path.home()/'.docker/run/docker.sock').exists():
+                  f.write(f'DOCKER_HOST=unix://{Path.home()}/.docker/run/docker.sock\n')
+          PYCODE
+      - name: Validate Prometheus config rules and Compose before deployment
+        run: python3 monitoring/scripts/manage.py validate
+      - name: Idempotent deployment and verification
+        run: python3 monitoring/scripts/manage.py deploy
+      - name: Save verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitoring/reports/*.json
+          retention-days: 7

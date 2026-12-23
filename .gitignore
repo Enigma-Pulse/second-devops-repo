@@ -2,3 +2,8 @@
 artifacts/
 __pycache__/
 .DS_Store
+
+monitoring/.env
+monitoring/local-access.txt
+monitoring/local-state.json
+monitoring/reports/
